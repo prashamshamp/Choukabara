@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chouka Baara – Family Edition</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Crimson+Pro:ital,wght@0,400;1,300&display=swap');
+*{box-sizing:border-box;margin:0;padding:0;}
+body{
+  background:#1a0e05;
+  font-family:'Crimson Pro',serif;
+  min-height:100vh;
+  display:flex;flex-direction:column;align-items:center;
+  padding:20px;
+  color:#f5e8d0;
+}
+h1{
+  font-family:'Cinzel',serif; font-size: 2.2rem;
+  letter-spacing:0.15em; color:#d4a017;
+  margin-bottom:5px; text-align:center;
+}
+.sub{font-size:0.8rem;color:#b89060;letter-spacing:0.25em;text-transform:uppercase;margin-bottom:20px;}
+
+#wrap{display:flex;gap:20px;align-items:flex-start;justify-content:center;flex-wrap:wrap;width:100%;max-width:1050px;}
+
+#canvas-wrap {
+  background: #e8c99a;
+  border: 12px solid #3b1f0a;
+  border-radius: 4px;
+  padding: 5px;
+  box-shadow: 0 10px 50px rgba(0,0,0,0.8);
+}
+
+canvas{display:block; cursor:pointer;}
+
+#sidebar{width:260px;display:flex;flex-direction:column;gap:15px;}
+.panel{
+  background:rgba(59, 31, 10, 0.9);
+  border:1px solid #a0622a; border-radius:10px; padding:15px;
+}
+.ptitle{
+  font-family:'Cinzel',serif; font-size:0.75rem; color:#d4a017;
+  border-bottom:1px solid #a0622a; padding-bottom:5px; margin-bottom:10px;
+  text-transform: uppercase;
+}
+#status{font-size:1.1rem; color:#fff; font-weight:bold; margin-bottom:10px;}
+#shells-disp{font-size:2rem; text-align:center; margin:10px 0;}
+
+button{
+  font-family:'Cinzel',serif; font-size:0.85rem;
+  padding:12px; border:1px solid #d4a017; border-radius:6px;
+  background:#6b3a1f; color:#f5e8d0; cursor:pointer; width:100%;
+}
+button:hover:not(:disabled){background:#a0622a; transform: translateY(-2px);}
+button:disabled{opacity:0.4; cursor:not-allowed;}
+
+.srow{display:flex;justify-content:space-between;margin-bottom:8px;font-size:0.95rem; border-bottom: 1px solid rgba(184, 144, 96, 0.2); padding-bottom: 3px;}
+#log{font-size:0.75rem; max-height:150px; overflow-y:auto; color:#b89060; font-style: italic;}
+
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,0.92);display:flex;align-items:center;justify-content:center;z-index:100;}
+.rbox{background:#3b1f0a; border:3px solid #d4a017; padding:40px; border-radius:20px; text-align:center;}
+</style>
+</head>
+<body>
+
+<h1>CHOUKA BAARA</h1>
+<div class="sub">Traditional 5x5 Shell Game</div>
+
+<div id="wrap">
+  <div id="canvas-wrap">
+    <canvas id="c" width="550" height="550"></canvas>
+  </div>
+  <div id="sidebar">
+    <div class="panel">
+      <div class="ptitle">Current Turn</div>
+      <div id="status">Select Players</div>
+      <div id="shells-disp">🐚🐚🐚🐚</div>
+      <div id="move-lbl" style="text-align:center; color:#d4a017; font-weight: bold; margin-bottom: 10px;"></div>
+      <button id="roll-btn" disabled>Roll Shells</button>
+    </div>
+    <div class="panel">
+      <div class="ptitle">Scoreboard</div>
+      <div id="score-container"></div>
+    </div>
+    <div class="panel"><div class="ptitle">History Log</div><div id="log"></div></div>
+  </div>
+</div>
+
+<div class="overlay" id="setup-ov">
+  <div class="rbox">
+    <h2 style="font-family:'Cinzel',serif; color:#d4a017; margin-bottom:25px;">Start Match</h2>
+    <div style="display:flex; flex-direction:column; gap:15px;">
+      <button onclick="initGame(2)">2 Players</button>
+      <button onclick="initGame(3)">3 Players</button>
+      <button onclick="initGame(4)">4 Players</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('c'), ctx = canvas.getContext('2d');
+const CW = 550, GRID = 5, CELL = CW / GRID;
+
+const COLORS = {
+  red: { name: 'Red', main: '#c0392b', light: '#e74c3c' },
+  blue: { name: 'Blue', main: '#2980b9', light: '#3498db' },
+  lavender: { name: 'Lavender', main: '#8e44ad', light: '#9b59b6' },
+  pink: { name: 'Pink', main: '#c2185b', light: '#e91e63' }
+};
+const TEAMS = ['red', 'blue', 'lavender', 'pink'];
+const SAFE_HOUSES = [[4,2], [0,2], [2,4], [2,0], [2,2]];
+
+const PATHS = {
+  red: [[4,2],[4,3],[4,4],[3,4],[2,4],[1,4],[0,4],[0,3],[0,2],[0,1],[0,0],[1,0],[2,0],[3,0],[4,0],[4,1],[3,1],[2,1],[1,1],[1,2],[1,3],[2,3],[3,3],[3,2],[2,2]],
+  blue: [[2,4],[1,4],[0,4],[0,3],[0,2],[0,1],[0,0],[1,0],[2,0],[3,0],[4,0],[4,1],[4,2],[4,3],[4,4],[3,4],[3,3],[3,2],[3,1],[2,1],[1,1],[1,2],[1,3],[2,3],[2,2]],
+  lavender: [[0,2],[0,1],[0,0],[1,0],[2,0],[3,0],[4,0],[4,1],[4,2],[4,3],[4,4],[3,4],[2,4],[1,4],[0,4],[0,3],[1,3],[2,3],[3,3],[3,2],[3,1],[2,1],[1,1],[1,2],[2,2]],
+  pink: [[2,0],[3,0],[4,0],[4,1],[4,2],[4,3],[4,4],[3,4],[2,4],[1,4],[0,4],[0,3],[0,2],[0,1],[0,0],[1,0],[1,1],[1,2],[1,3],[2,3],[3,3],[3,2],[3,1],[2,1],[2,2]]
+};
+
+let G = { active: [], turnIdx: 0, rolled: false, dice: 0, pawns: {}, animating: false };
+
+function initGame(num) {
+  G.active = TEAMS.slice(0, num);
+  G.turnIdx = 0;
+  G.active.forEach(t => {
+    G.pawns[t] = Array.from({length:4}, () => ({pi:0, home:true, won:false}));
+  });
+  document.getElementById('setup-ov').style.display = 'none';
+  document.getElementById('roll-btn').disabled = false;
+  renderScores();
+  updateUI();
+  draw();
+}
+
+function draw() {
+  ctx.clearRect(0,0,CW,CW);
+  ctx.fillStyle = "#e8c99a"; 
+  ctx.fillRect(0,0,CW,CW);
+  
+  for(let r=0; r<GRID; r++){
+    for(let c=0; c<GRID; c++){
+      let x = c*CELL, y = r*CELL;
+      ctx.strokeStyle = "#3b1f0a"; ctx.lineWidth = 2; ctx.strokeRect(x,y,CELL,CELL);
+      if(SAFE_HOUSES.some(s => s[0]===r && s[1]===c)) {
+        ctx.beginPath(); ctx.lineWidth = 3;
+        ctx.moveTo(x+5, y+5); ctx.lineTo(x+CELL-5, y+CELL-5);
+        ctx.moveTo(x+CELL-5, y+5); ctx.lineTo(x+5, y+CELL-5);
+        ctx.stroke();
+      }
+    }
+  }
+
+  G.active.forEach(t => {
+    const isCurrent = (G.rolled && !G.animating && G.active[G.turnIdx] === t);
+    G.pawns[t].forEach((p, idx) => {
+      if(p.won) return;
+      let pos;
+      const [r,c] = PATHS[t][p.pi];
+      if(p.home) {
+        pos = [c*CELL+CELL/2 + (idx%2*14-7), r*CELL+CELL/2 + (Math.floor(idx/2)*14-7)];
+      } else {
+        pos = [c*CELL+CELL/2 + (idx*4-8), r*CELL+CELL/2 + (idx*4-8)];
+      }
+      
+      ctx.beginPath(); ctx.arc(pos[0], pos[1], 14, 0, Math.PI*2);
+      ctx.fillStyle = COLORS[t].main; ctx.fill();
+      
+      // Highlight current player's movable pawns
+      if(isCurrent && p.pi + G.dice <= 24) {
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 4;
+        ctx.setLineDash([2, 2]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else {
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    });
+  });
+}
+
+document.getElementById('roll-btn').onclick = () => {
+  if (G.animating) return;
+  let r = [0,0,0,0].map(()=>Math.random()<0.5?1:0).reduce((a,b)=>a+b,0);
+  G.dice = r === 0 ? 8 : (r === 4 ? 4 : r);
+  G.rolled = true;
+  document.getElementById('shells-disp').textContent = '🐚'.repeat(r) + '🌑'.repeat(4-r);
+  document.getElementById('move-lbl').textContent = `MOVE ${G.dice}`;
+  document.getElementById('roll-btn').disabled = true;
+  
+  const team = G.active[G.turnIdx];
+  const canMove = G.pawns[team].some(p => !p.won && p.pi + G.dice <= 24);
+  if(!canMove) {
+    addLog(`No moves for ${team}.`);
+    setTimeout(nextTurn, 1000);
+  }
+  draw();
+};
+
+canvas.onclick = (e) => {
+  if(!G.rolled || G.animating) return;
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) * (CW/rect.width);
+  const my = (e.clientY - rect.top) * (CW/rect.height);
+  
+  const team = G.active[G.turnIdx];
+  
+  // Find which pawn was clicked
+  let clickedPawnIdx = -1;
+  G.pawns[team].forEach((p, idx) => {
+    if(p.won || p.pi + G.dice > 24) return;
+    const [r,c] = PATHS[team][p.pi];
+    let px, py;
+    if(p.home) {
+        px = c*CELL+CELL/2 + (idx%2*14-7);
+        py = r*CELL+CELL/2 + (Math.floor(idx/2)*14-7);
+    } else {
+        px = c*CELL+CELL/2 + (idx*4-8);
+        py = r*CELL+CELL/2 + (idx*4-8);
+    }
+    
+    const dist = Math.hypot(mx - px, my - py);
+    if(dist < 20) clickedPawnIdx = idx;
+  });
+
+  if(clickedPawnIdx !== -1) {
+      animateMove(team, clickedPawnIdx);
+  }
+};
+
+async function animateMove(team, pIdx) {
+  G.animating = true;
+  const p = G.pawns[team][pIdx];
+  const totalSteps = G.dice;
+
+  for(let i = 0; i < totalSteps; i++) {
+    p.pi++; 
+    p.home = false;
+    draw();
+    await new Promise(r => setTimeout(r, 200));
+    
+    if (p.pi >= 24) {
+      p.pi = 24;
+      break;
+    }
+  }
+
+  if(p.pi === 24) { 
+    p.won = true; 
+    addLog(`${team} reached center!`); 
+  }
+  
+  const [nr, nc] = PATHS[team][p.pi];
+  const isSafe = SAFE_HOUSES.some(s => s[0]===nr && s[1]===nc);
+  if(!isSafe) {
+    G.active.forEach(ot => {
+      if(ot === team) return;
+      G.pawns[ot].forEach(op => {
+        if(!op.home && !op.won) {
+          const [or, oc] = PATHS[ot][op.pi];
+          if(or === nr && oc === nc) {
+            op.home = true; op.pi = 0;
+            addLog(`✂️ ${team} cut ${ot}!`);
+          }
+        }
+      });
+    });
+  }
+
+  G.animating = false;
+  nextTurn();
+}
+
+function nextTurn() {
+  G.turnIdx = (G.turnIdx + 1) % G.active.length;
+  G.rolled = false;
+  updateUI();
+  draw();
+}
+
+function updateUI() {
+  const team = G.active[G.turnIdx];
+  const s = document.getElementById('status');
+  s.textContent = `${COLORS[team].name}'s Turn`;
+  s.style.color = COLORS[team].light;
+  document.getElementById('roll-btn').disabled = false;
+  G.active.forEach(t => {
+    document.getElementById(`score-${t}`).textContent = `${G.pawns[t].filter(p=>p.won).length}/4 Home`;
+  });
+}
+
+function renderScores() {
+  const container = document.getElementById('score-container');
+  container.innerHTML = "";
+  G.active.forEach(t => {
+    container.innerHTML += `<div class="srow" style="color:${COLORS[t].light}"><span>${COLORS[t].name}</span><span id="score-${t}">0/4 Home</span></div>`;
+  });
+}
+
+function addLog(m) {
+  const log = document.getElementById('log');
+  log.innerHTML = `<div>• ${m}</div>` + log.innerHTML;
+}
+
+draw();
+</script>
+</body>
+</html>
